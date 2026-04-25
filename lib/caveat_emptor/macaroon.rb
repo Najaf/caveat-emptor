@@ -1,4 +1,5 @@
 require_relative "serialization"
+require_relative "protocol/v1"
 
 # Main Macaroon entry point
 #
