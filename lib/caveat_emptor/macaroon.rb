@@ -1,3 +1,12 @@
+require_relative "serialization"
+
+# Main Macaroon entry point
+#
+# There are three steps in accepting macaroons:
+#
+# 1. Validate -> Is this token structurally valid?
+# 2. Verify -> Cryptographic authentication step
+# 3. Authorize -> Do the caveats pass?
 module CaveatEmptor
   class Macaroon
     attr_reader :protocol_version, :location, :id, :caveats, :signature
