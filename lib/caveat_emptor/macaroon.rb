@@ -9,5 +9,15 @@ module CaveatEmptor
       @caveats = caveats
       @signature = signature
     end
+
+    def ==(other)
+      other.is_a?(Macaroon) &&
+        protocol_version == other.protocol_version &&
+        location == other.location &&
+        id == other.id &&
+        caveats == other.caveats &&
+        signature == other.signature
+    end
+    alias_method :eql?, :==
   end
 end
