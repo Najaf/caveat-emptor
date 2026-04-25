@@ -16,9 +16,9 @@ module CaveatEmptor
 
       def deserialize(macaroon)
         raw = Base64.urlsafe_decode64(macaroon)
-        raw.getbyte(0)
+        format = raw.getbyte(0)
+        raise "Only JSON format implemented" unless format == FORMATS[:json]
         payload_bytes = raw.byteslice(1..)
-
         decode_json(payload_bytes)
       end
 
