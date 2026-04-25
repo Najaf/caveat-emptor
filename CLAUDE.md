@@ -15,3 +15,4 @@ Ruby gem implementing macaroon tokens.
 - `lib/caveat_emptor.rb` - Main entry point
 - `lib/caveat_emptor/version.rb` - Version constant
 - `spec/` - RSpec tests
+# test

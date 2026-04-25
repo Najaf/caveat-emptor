@@ -1,3 +1,3 @@
 # CaveatEmptor
 
-An implementation of macaroon tokens for Ruby.
+A rough and ready implementation of macaroon tokens for Ruby.
