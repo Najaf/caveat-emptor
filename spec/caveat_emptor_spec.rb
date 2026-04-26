@@ -62,4 +62,19 @@ RSpec.describe CaveatEmptor do
       expect(CaveatEmptor::Protocol::V1).to have_received(:attenuate).with(macaroon, caveat)
     end
   end
+
+  describe ".verify!" do
+    let(:root_key) { "root-key-bytes".b }
+    let(:macaroon) { instance_double(CaveatEmptor::Macaroon) }
+    let(:verified) { instance_double(CaveatEmptor::Macaroon) }
+
+    before do
+      allow(CaveatEmptor::Protocol::V1).to receive(:verify!).and_return(verified)
+    end
+
+    it "delegates to Protocol::V1.verify!" do
+      expect(described_class.verify!(root_key, macaroon)).to eq(verified)
+      expect(CaveatEmptor::Protocol::V1).to have_received(:verify!).with(root_key, macaroon)
+    end
+  end
 end

@@ -29,4 +29,8 @@ module CaveatEmptor
   def self.attenuate(macaroon, caveat)
     Protocol::V1.attenuate(macaroon, caveat)
   end
+
+  def self.verify!(root_key, macaroon)
+    Protocol::V1.verify!(root_key, macaroon)
+  end
 end

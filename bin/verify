@@ -1,0 +1,38 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "bundler/setup"
+require "base64"
+require "caveat_emptor"
+require "optparse"
+
+options = {}
+
+parser = OptionParser.new do |opts|
+  opts.banner = "Usage: bin/verify --root_key <base64> < token"
+  opts.on("--root_key KEY", "Root key, urlsafe base64 (as produced by bin/generate-key)") { |v| options[:root_key] = v }
+  opts.on("-h", "--help", "Show this message") do
+    puts opts
+    exit
+  end
+end
+parser.parse!
+
+unless options[:root_key]
+  warn "Missing required option: --root_key"
+  warn parser.help
+  exit 1
+end
+
+root_key = Base64.urlsafe_decode64(options[:root_key])
+token = $stdin.read.strip
+macaroon = CaveatEmptor::Serialization.deserialize(token)
+
+begin
+  verified = CaveatEmptor.verify!(root_key, macaroon)
+  list = verified.caveats.empty? ? "(none)" : verified.caveats.join(", ")
+  puts "verified with these caveats: #{list}"
+rescue StandardError
+  puts "verification failed"
+  exit 1
+end
