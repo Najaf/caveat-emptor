@@ -10,7 +10,7 @@ Gem::Specification.new do |spec|
 
   spec.summary = "An implementation of macaroon tokens for Ruby"
   spec.description = "Macaroon tokens: flexible authorization credentials with attenuation and contextual caveats."
-  spec.homepage = "https://github.com/ali-najaf/caveat_emptor"
+  spec.homepage = "https://github.com/Najaf/caveat-emptor"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.1.0"
 
