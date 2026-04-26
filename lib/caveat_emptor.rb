@@ -21,4 +21,8 @@ module CaveatEmptor
     else raise ArgumentError, "unknown format: #{format.inspect}"
     end
   end
+
+  def self.mint(root_key:, location:, id:)
+    Protocol::V1.mint(root_key: root_key, location: location, id: id)
+  end
 end

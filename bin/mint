@@ -31,7 +31,7 @@ end
 
 root_key = Base64.urlsafe_decode64(options[:root_key])
 
-macaroon = CaveatEmptor::Protocol::V1.mint(
+macaroon = CaveatEmptor.mint(
   root_key: root_key,
   location: options[:location],
   id: options[:id]

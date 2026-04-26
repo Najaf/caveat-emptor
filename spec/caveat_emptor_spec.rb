@@ -31,4 +31,20 @@ RSpec.describe CaveatEmptor do
       expect { described_class.generate_key(format: :nope) }.to raise_error(ArgumentError, /unknown format/)
     end
   end
+
+  describe ".mint" do
+    let(:root_key) { "root-key-bytes".b }
+    let(:location) { "https://api.example.com/" }
+    let(:id) { "client-7" }
+    let(:macaroon) { instance_double(CaveatEmptor::Macaroon) }
+
+    before do
+      allow(CaveatEmptor::Protocol::V1).to receive(:mint).and_return(macaroon)
+    end
+
+    it "delegates to Protocol::V1.mint" do
+      expect(described_class.mint(root_key: root_key, location: location, id: id)).to eq(macaroon)
+      expect(CaveatEmptor::Protocol::V1).to have_received(:mint).with(root_key: root_key, location: location, id: id)
+    end
+  end
 end
