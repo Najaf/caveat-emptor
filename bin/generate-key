@@ -1,0 +1,19 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "bundler/setup"
+require "caveat_emptor"
+require "optparse"
+
+format = :base64
+
+OptionParser.new do |opts|
+  opts.banner = "Usage: bin/generate-key [options]"
+  opts.on("--hex", "Output the key as hex instead of base64") { format = :hex }
+  opts.on("-h", "--help", "Show this message") do
+    puts opts
+    exit
+  end
+end.parse!
+
+puts CaveatEmptor.generate_key(format: format)

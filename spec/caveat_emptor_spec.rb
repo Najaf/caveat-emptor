@@ -4,4 +4,31 @@ RSpec.describe CaveatEmptor do
   it "has a version number" do
     expect(CaveatEmptor::VERSION).not_to be_nil
   end
+
+  describe ".generate_key" do
+    let(:bytes) { "\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0c\x0d\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f".b }
+
+    before do
+      allow(SecureRandom).to receive(:bytes).with(32).and_return(bytes)
+    end
+
+    it "returns raw bytes by default" do
+      expect(described_class.generate_key).to eq(bytes)
+      expect(SecureRandom).to have_received(:bytes).with(32)
+    end
+
+    it "returns hex when format: :hex" do
+      expect(described_class.generate_key(format: :hex)).to eq("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f")
+      expect(SecureRandom).to have_received(:bytes).with(32)
+    end
+
+    it "returns urlsafe base64 without padding when format: :base64" do
+      expect(described_class.generate_key(format: :base64)).to eq("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8")
+      expect(SecureRandom).to have_received(:bytes).with(32)
+    end
+
+    it "raises on unknown formats" do
+      expect { described_class.generate_key(format: :nope) }.to raise_error(ArgumentError, /unknown format/)
+    end
+  end
 end

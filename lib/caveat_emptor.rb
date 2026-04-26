@@ -1,9 +1,24 @@
 # frozen_string_literal: true
 
+require "base64"
+require "securerandom"
+
 require_relative "caveat_emptor/version"
 require_relative "caveat_emptor/macaroon"
 
 module CaveatEmptor
   class Error < StandardError; end
-  # Your code goes here...
+
+  KEY_SIZE = 32
+
+  def self.generate_key(format: :raw)
+    bytes = SecureRandom.bytes(KEY_SIZE)
+
+    case format
+    when :raw then bytes
+    when :hex then bytes.unpack1("H*")
+    when :base64 then Base64.urlsafe_encode64(bytes, padding: false)
+    else raise ArgumentError, "unknown format: #{format.inspect}"
+    end
+  end
 end
