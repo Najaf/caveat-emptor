@@ -26,12 +26,26 @@ module CaveatEmptor
         macaroon
       end
 
+      def attenuate(macaroon, caveat)
+        Macaroon.new(
+          location: macaroon.location.clone,
+          id: macaroon.id.clone,
+          caveats: macaroon.caveats.clone.push(caveat),
+          signature: compute_attenuated_signature(macaroon.signature, caveat),
+          protocol_version: 1
+        )
+      end
+
       def compute_expected_signature(root_key, macaroon)
         computed_signature = initial_signature(root_key, macaroon.id)
         macaroon.caveats.each do |caveat|
           computed_signature = OpenSSL::HMAC.digest(HMAC_ALGORITHM, computed_signature, caveat)
         end
         computed_signature
+      end
+
+      def compute_attenuated_signature(signature, caveat)
+        OpenSSL::HMAC.digest(HMAC_ALGORITHM, signature, caveat)
       end
 
       def initial_signature(root_key, id)
