@@ -1,0 +1,29 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "bundler/setup"
+require "caveat_emptor"
+require "optparse"
+
+options = {}
+
+parser = OptionParser.new do |opts|
+  opts.banner = "Usage: bin/attenuate --caveat <caveat> < token"
+  opts.on("--caveat CAVEAT", "Caveat to append to the token") { |v| options[:caveat] = v }
+  opts.on("-h", "--help", "Show this message") do
+    puts opts
+    exit
+  end
+end
+parser.parse!
+
+unless options[:caveat]
+  warn "Missing required option: --caveat"
+  warn parser.help
+  exit 1
+end
+
+token = $stdin.read.strip
+macaroon = CaveatEmptor::Serialization.deserialize(token)
+attenuated = CaveatEmptor.attenuate(macaroon, options[:caveat])
+puts CaveatEmptor::Serialization.serialize(attenuated)

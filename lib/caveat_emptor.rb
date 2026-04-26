@@ -25,4 +25,8 @@ module CaveatEmptor
   def self.mint(root_key:, location:, id:)
     Protocol::V1.mint(root_key: root_key, location: location, id: id)
   end
+
+  def self.attenuate(macaroon, caveat)
+    Protocol::V1.attenuate(macaroon, caveat)
+  end
 end

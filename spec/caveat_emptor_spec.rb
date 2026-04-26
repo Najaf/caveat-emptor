@@ -47,4 +47,19 @@ RSpec.describe CaveatEmptor do
       expect(CaveatEmptor::Protocol::V1).to have_received(:mint).with(root_key: root_key, location: location, id: id)
     end
   end
+
+  describe ".attenuate" do
+    let(:macaroon) { instance_double(CaveatEmptor::Macaroon) }
+    let(:attenuated) { instance_double(CaveatEmptor::Macaroon) }
+    let(:caveat) { "method = GET" }
+
+    before do
+      allow(CaveatEmptor::Protocol::V1).to receive(:attenuate).and_return(attenuated)
+    end
+
+    it "delegates to Protocol::V1.attenuate" do
+      expect(described_class.attenuate(macaroon, caveat)).to eq(attenuated)
+      expect(CaveatEmptor::Protocol::V1).to have_received(:attenuate).with(macaroon, caveat)
+    end
+  end
 end
