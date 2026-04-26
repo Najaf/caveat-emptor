@@ -46,5 +46,70 @@ RSpec.shared_examples "a macaroon protocol" do |protocol_module, version_number|
       other = protocol_module.mint(root_key: root_key, location: "https://different/", id: id)
       expect(macaroon.signature).to eq(other.signature)
     end
+
+    describe ".verify!" do
+      let(:macaroon) { described_class.mint(root_key: root_key, location: location, id: id) }
+
+      it "returns the macaroon when verification succeeds" do
+        expect(described_class.verify!(root_key, macaroon)).to eq(macaroon)
+      end
+
+      it "raises when the root key is wrong" do
+        wrong_key = SecureRandom.bytes(32)
+        expect { described_class.verify!(wrong_key, macaroon) }.to raise_error(StandardError)
+      end
+
+      it "raises when the signature has been tampered with" do
+        tampered = CaveatEmptor::Macaroon.new(
+          protocol_version: macaroon.protocol_version,
+          location: macaroon.location,
+          id: macaroon.id,
+          caveats: macaroon.caveats,
+          signature: flip_one_bit(macaroon.signature)
+        )
+        expect { described_class.verify!(root_key, tampered) }.to raise_error(StandardError)
+      end
+
+      it "raises when the id has been tampered with" do
+        tampered = CaveatEmptor::Macaroon.new(
+          protocol_version: macaroon.protocol_version,
+          location: macaroon.location,
+          id: "different-id",
+          caveats: macaroon.caveats,
+          signature: macaroon.signature
+        )
+        expect { described_class.verify!(root_key, tampered) }.to raise_error(StandardError)
+      end
+
+      it "succeeds when only the location has been changed" do
+        relocated = CaveatEmptor::Macaroon.new(
+          protocol_version: macaroon.protocol_version,
+          location: "https://different-location/",
+          id: macaroon.id,
+          caveats: macaroon.caveats,
+          signature: macaroon.signature
+        )
+        expect(described_class.verify!(root_key, relocated)).to eq(relocated)
+      end
+    end
+
+    describe "mint and verify round-trip" do
+      it "verifies a freshly-minted macaroon" do
+        macaroon = described_class.mint(root_key: root_key, location: location, id: id)
+        expect(described_class.verify!(root_key, macaroon)).to eq(macaroon)
+      end
+
+      it "verifies a freshly-minted macaroon with a different id" do
+        macaroon = described_class.mint(root_key: root_key, location: location, id: "another-id")
+        expect(described_class.verify!(root_key, macaroon)).to eq(macaroon)
+      end
+    end
+
+    # Helper: flip exactly one bit so the signature stays the same length but differs.
+    def flip_one_bit(bytes)
+      flipped = bytes.dup
+      flipped.setbyte(0, flipped.getbyte(0) ^ 0x01)
+      flipped
+    end
   end
 end
