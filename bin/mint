@@ -1,0 +1,46 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "bundler/setup"
+require "base64"
+require "caveat_emptor"
+require "optparse"
+
+options = {location: "", format: :base64}
+
+parser = OptionParser.new do |opts|
+  opts.banner = "Usage: bin/mint --root_key <base64> --id <id> [--location <location>] [--hex|--raw]"
+  opts.on("--root_key KEY", "Root key, urlsafe base64 (as produced by bin/generate-key)") { |v| options[:root_key] = v }
+  opts.on("--id ID", "Macaroon identifier") { |v| options[:id] = v }
+  opts.on("--location LOCATION", "Location hint (default: empty string)") { |v| options[:location] = v }
+  opts.on("--hex", "Output the serialized macaroon as hex instead of base64") { options[:format] = :hex }
+  opts.on("--raw", "Output the serialized macaroon as raw bytes (no trailing newline)") { options[:format] = :raw }
+  opts.on("-h", "--help", "Show this message") do
+    puts opts
+    exit
+  end
+end
+parser.parse!
+
+missing = [:root_key, :id].reject { |k| options[k] }
+unless missing.empty?
+  warn "Missing required option(s): #{missing.map { |k| "--#{k}" }.join(", ")}"
+  warn parser.help
+  exit 1
+end
+
+root_key = Base64.urlsafe_decode64(options[:root_key])
+
+macaroon = CaveatEmptor::Protocol::V1.mint(
+  root_key: root_key,
+  location: options[:location],
+  id: options[:id]
+)
+
+serialized = CaveatEmptor::Serialization.serialize(macaroon)
+
+case options[:format]
+when :base64 then puts serialized
+when :hex then puts Base64.urlsafe_decode64(serialized).unpack1("H*")
+when :raw then $stdout.binmode.write(Base64.urlsafe_decode64(serialized))
+end
