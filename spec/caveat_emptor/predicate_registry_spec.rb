@@ -113,4 +113,65 @@ RSpec.describe CaveatEmptor::PredicateRegistry do
       end
     end
   end
+
+  describe "#registered?" do
+    before { registry.register(:expires_at, **valid_args) }
+
+    it "returns true for a registered predicate (Symbol)" do
+      expect(registry.registered?(:expires_at)).to be true
+    end
+
+    it "returns true for a registered predicate (String)" do
+      expect(registry.registered?("expires_at")).to be true
+    end
+
+    it "returns false for an unregistered predicate" do
+      expect(registry.registered?(:not_registered)).to be false
+    end
+
+    it "returns false for an empty registry" do
+      empty_registry = described_class.new
+      expect(empty_registry.registered?(:anything)).to be false
+    end
+  end
+
+  describe "#names" do
+    it "returns an empty array when nothing is registered" do
+      expect(registry.names).to eq([])
+    end
+
+    it "returns the registered names as Strings" do
+      registry.register(:expires_at, **valid_args)
+      expect(registry.names).to eq(["expires_at"])
+    end
+
+    it "returns names sorted alphabetically" do
+      registry.register(:zebra, **valid_args)
+      registry.register(:alpha, **valid_args)
+      registry.register(:mango, **valid_args)
+      expect(registry.names).to eq(["alpha", "mango", "zebra"])
+    end
+  end
+
+  describe "#describe" do
+    before do
+      registry.register(:expires_at,
+        description: "Token expires at the given time.",
+        format: noop_format,
+        authorize: noop_authorize)
+    end
+
+    it "returns the description for a registered predicate (Symbol)" do
+      expect(registry.describe(:expires_at)).to eq("Token expires at the given time.")
+    end
+
+    it "returns the description for a registered predicate (String)" do
+      expect(registry.describe("expires_at")).to eq("Token expires at the given time.")
+    end
+
+    it "raises UnknownPredicateError for an unregistered predicate" do
+      expect { registry.describe(:not_registered) }
+        .to raise_error(CaveatEmptor::UnknownPredicateError, /not_registered/)
+    end
+  end
 end

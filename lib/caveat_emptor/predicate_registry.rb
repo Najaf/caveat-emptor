@@ -31,7 +31,19 @@ module CaveatEmptor
     end
 
     def registered?(identifier)
-      @predicates.key?(identifier)
+      @predicates.key?(identifier.to_sym)
+    end
+
+    def names
+      @predicates.keys.map(&:to_s).sort
+    end
+
+    def describe(name)
+      key = name.to_sym
+      unless @predicates.key?(key)
+        raise UnknownPredicateError, "predicate #{name.inspect} is not registered"
+      end
+      @predicates[key].description
     end
 
     def produce_caveat_string(identifier, value)

@@ -10,6 +10,8 @@ require_relative "caveat_emptor/predicate_registry"
 module CaveatEmptor
   class Error < StandardError; end
 
+  class UnknownPredicateError < Error; end
+
   KEY_SIZE = 32
 
   def self.generate_key(format: :raw)
