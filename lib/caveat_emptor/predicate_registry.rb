@@ -91,7 +91,7 @@ module CaveatEmptor
     rescue CaveatEmptor::Error
       raise
     rescue => e
-      raise CaveatEmptor::AuthorizationError,
+      raise CaveatEmptor::CaveatViolationError,
         "predicate '#{@predicate.name}' raised #{e.class}: #{e.message}"
     end
   end

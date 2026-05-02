@@ -16,6 +16,8 @@ module CaveatEmptor
 
   class AuthorizationError < Error; end
 
+  class CaveatViolationError < Error; end
+
   KEY_SIZE = 32
 
   def self.generate_key(format: :raw)
