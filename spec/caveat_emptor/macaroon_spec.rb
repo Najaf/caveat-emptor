@@ -125,4 +125,101 @@ RSpec.describe CaveatEmptor::Macaroon do
       end
     end
   end
+
+  describe "#attenuate" do
+    let(:root_key) { SecureRandom.bytes(32) }
+    let(:macaroon) do
+      CaveatEmptor::Protocol::V1.mint(
+        root_key: root_key,
+        location: "https://api.example.com",
+        id: "client-7"
+      )
+    end
+
+    before do
+      CaveatEmptor.predicates.register(:expires_at,
+        description: "Token expires at the given time.",
+        format: ->(time) { "expires_at #{time.utc.iso8601}" },
+        authorize: ->(value, _ctx) { Time.now < Time.iso8601(value) })
+    end
+
+    after do
+      # Reset the global registry so tests don't leak predicate registrations
+      CaveatEmptor.instance_variable_set(:@predicates, nil)
+    end
+
+    it "returns a new Macaroon" do
+      attenuated = macaroon.attenuate(expires_at: Time.now + 60)
+      expect(attenuated).to be_a(described_class)
+    end
+
+    it "does not mutate the receiver" do
+      original_caveats = macaroon.caveats
+      original_signature = macaroon.signature
+      macaroon.attenuate(expires_at: Time.now + 60)
+      expect(macaroon.caveats).to eq(original_caveats)
+      expect(macaroon.signature).to eq(original_signature)
+    end
+
+    it "appends the formatted caveat string to the new macaroon" do
+      time = Time.utc(2026, 6, 1, 12, 0, 0)
+      attenuated = macaroon.attenuate(expires_at: time)
+      expect(attenuated.caveats).to eq(["expires_at 2026-06-01T12:00:00Z"])
+    end
+
+    it "advances the signature chain" do
+      attenuated = macaroon.attenuate(expires_at: Time.now + 60)
+      expect(attenuated.signature).not_to eq(macaroon.signature)
+    end
+
+    it "preserves location and id" do
+      attenuated = macaroon.attenuate(expires_at: Time.now + 60)
+      expect(attenuated.location).to eq(macaroon.location)
+      expect(attenuated.id).to eq(macaroon.id)
+    end
+
+    it "preserves protocol_version" do
+      attenuated = macaroon.attenuate(expires_at: Time.now + 60)
+      expect(attenuated.protocol_version).to eq(macaroon.protocol_version)
+    end
+
+    it "supports chained attenuation" do
+      CaveatEmptor.predicates.register(:other,
+        description: "Other.",
+        format: ->(v) { "other #{v}" },
+        authorize: ->(_v, _ctx) { true })
+
+      twice = macaroon
+        .attenuate(expires_at: Time.now + 60)
+        .attenuate(other: "value")
+
+      expect(twice.caveats.length).to eq(2)
+      expect(twice.caveats.last).to eq("other value")
+    end
+
+    it "rejects positional string arguments" do
+      expect { macaroon.attenuate("expires_at 2026-06-01T12:00:00Z") }
+        .to raise_error(ArgumentError)
+    end
+
+    it "rejects calls with no caveat" do
+      expect { macaroon.attenuate }.to raise_error(ArgumentError)
+    end
+
+    it "rejects calls with multiple caveats" do
+      CaveatEmptor.predicates.register(:other,
+        description: "Other.",
+        format: ->(v) { "other #{v}" },
+        authorize: ->(_v, _ctx) { true })
+
+      expect {
+        macaroon.attenuate(expires_at: Time.now + 60, other: "value")
+      }.to raise_error(ArgumentError, /one/)
+    end
+
+    it "raises UnknownPredicateError for unregistered predicates" do
+      expect { macaroon.attenuate(not_registered: "value") }
+        .to raise_error(CaveatEmptor::UnknownPredicateError, /not_registered/)
+    end
+  end
 end

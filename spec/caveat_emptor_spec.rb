@@ -77,4 +77,22 @@ RSpec.describe CaveatEmptor do
       expect(CaveatEmptor::Protocol::V1).to have_received(:verify!).with(root_key, macaroon)
     end
   end
+
+  describe ".predicates" do
+    after { described_class.instance_variable_set(:@predicates, nil) }
+
+    it "returns a PredicateRegistry instance" do
+      expect(described_class.predicates).to be_a(CaveatEmptor::PredicateRegistry)
+    end
+
+    it "returns the same registry across calls" do
+      expect(described_class.predicates).to be(described_class.predicates)
+    end
+
+    it "lazily initializes a fresh registry on first access" do
+      described_class.instance_variable_set(:@predicates, nil)
+      registry = described_class.predicates
+      expect(registry.names).to eq([])
+    end
+  end
 end

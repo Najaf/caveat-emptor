@@ -29,5 +29,15 @@ module CaveatEmptor
         signature == other.signature
     end
     alias_method :eql?, :==
+
+    def attenuate(**caveats)
+      unless caveats.size == 1
+        raise ArgumentError,
+          "attenuate requires exactly one caveat keyword argument, got #{caveats.size}"
+      end
+      name, value = caveats.first
+      caveat_string = CaveatEmptor.predicates.format_caveat(name, value)
+      CaveatEmptor::Protocol::V1.attenuate(self, caveat_string)
+    end
   end
 end

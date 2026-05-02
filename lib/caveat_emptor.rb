@@ -41,6 +41,10 @@ module CaveatEmptor
     Protocol::V1.attenuate(macaroon, caveat)
   end
 
+  def self.predicates
+    @predicates ||= PredicateRegistry.new
+  end
+
   def self.verify!(root_key, macaroon)
     Protocol::V1.verify!(root_key, macaroon)
   end
