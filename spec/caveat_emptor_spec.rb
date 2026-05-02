@@ -95,4 +95,139 @@ RSpec.describe CaveatEmptor do
       expect(registry.names).to eq([])
     end
   end
+
+  describe ".authorize!" do
+    let(:root_key) { SecureRandom.bytes(32) }
+
+    let(:macaroon) do
+      CaveatEmptor::Protocol::V1.mint(
+        root_key: root_key,
+        location: "https://api.example.com",
+        id: "client-7"
+      )
+    end
+
+    before do
+      described_class.predicates.register(:expires_at,
+        description: "Token expires at the given time.",
+        format: ->(time) { "expires_at #{time.utc.iso8601}" },
+        authorize: ->(value, _ctx) { Time.now < Time.iso8601(value) })
+
+      described_class.predicates.register(:method_in,
+        description: "Request method must be in the listed methods.",
+        format: ->(methods) { "method_in #{methods.map { |m| m.to_s.upcase }.join(",")}" },
+        authorize: ->(value, ctx) { value.split(",").include?(ctx.fetch("REQUEST_METHOD")) })
+    end
+
+    after do
+      described_class.instance_variable_set(:@predicates, nil)
+    end
+
+    describe "with no caveats" do
+      it "returns the macaroon" do
+        expect(described_class.authorize!(macaroon, {})).to eq(macaroon)
+      end
+    end
+
+    describe "with a single satisfied caveat" do
+      it "returns the macaroon" do
+        attenuated = macaroon.attenuate(expires_at: Time.now + 60)
+        expect(described_class.authorize!(attenuated, {})).to eq(attenuated)
+      end
+    end
+
+    describe "with a single unsatisfied caveat" do
+      it "raises AuthorizationError" do
+        attenuated = macaroon.attenuate(expires_at: Time.now - 60)
+        expect { described_class.authorize!(attenuated, {}) }
+          .to raise_error(CaveatEmptor::AuthorizationError)
+      end
+    end
+
+    describe "with multiple caveats" do
+      it "returns the macaroon when all are satisfied" do
+        attenuated = macaroon
+          .attenuate(expires_at: Time.now + 60)
+          .attenuate(method_in: [:get, :post])
+
+        ctx = {"REQUEST_METHOD" => "GET"}
+        expect(described_class.authorize!(attenuated, ctx)).to eq(attenuated)
+      end
+
+      it "raises AuthorizationError when any caveat is not satisfied" do
+        attenuated = macaroon
+          .attenuate(expires_at: Time.now + 60)
+          .attenuate(method_in: [:get])
+
+        ctx = {"REQUEST_METHOD" => "DELETE"}
+        expect { described_class.authorize!(attenuated, ctx) }
+          .to raise_error(CaveatEmptor::AuthorizationError)
+      end
+
+      it "raises AuthorizationError when the first caveat fails (short-circuit)" do
+        attenuated = macaroon
+          .attenuate(expires_at: Time.now - 60)
+          .attenuate(method_in: [:get])
+
+        ctx = {"REQUEST_METHOD" => "GET"}
+        expect { described_class.authorize!(attenuated, ctx) }
+          .to raise_error(CaveatEmptor::AuthorizationError)
+      end
+    end
+
+    describe "context passing" do
+      it "passes the context to each predicate's authorize lambda" do
+        attenuated = macaroon.attenuate(method_in: [:get, :post])
+        ctx = {"REQUEST_METHOD" => "POST"}
+        expect(described_class.authorize!(attenuated, ctx)).to eq(attenuated)
+      end
+    end
+
+    describe "error propagation from parsing" do
+      it "raises UnknownPredicateError when a caveat references an unregistered predicate" do
+        # Construct a macaroon with a raw caveat string (via the protocol layer)
+        # that references a predicate the registry doesn't know about
+        bad = CaveatEmptor::Protocol::V1.attenuate(macaroon, "not_registered some_value")
+
+        expect { described_class.authorize!(bad, {}) }
+          .to raise_error(CaveatEmptor::UnknownPredicateError, /not_registered/)
+      end
+
+      it "raises InvalidCaveatError when a caveat string is malformed" do
+        bad = CaveatEmptor::Protocol::V1.attenuate(macaroon, "no_value_just_a_name")
+
+        expect { described_class.authorize!(bad, {}) }
+          .to raise_error(CaveatEmptor::InvalidCaveatError)
+      end
+    end
+
+    describe "error propagation from predicate evaluation" do
+      it "raises CaveatViolationError when a predicate's authorize lambda raises" do
+        described_class.predicates.register(:buggy,
+          description: "Always raises.",
+          format: ->(v) { "buggy #{v}" },
+          authorize: ->(_v, _ctx) { raise StandardError, "boom" })
+
+        attenuated = macaroon.attenuate(buggy: "anything")
+        expect { described_class.authorize!(attenuated, {}) }
+          .to raise_error(CaveatEmptor::CaveatViolationError, /buggy/)
+      end
+
+      it "raises CaveatViolationError when context is missing required keys" do
+        attenuated = macaroon.attenuate(method_in: [:get])
+        # Context lacks REQUEST_METHOD
+        expect { described_class.authorize!(attenuated, {}) }
+          .to raise_error(CaveatEmptor::CaveatViolationError, /method_in/)
+      end
+    end
+
+    describe "return value" do
+      it "returns the macaroon on success (for chaining)" do
+        attenuated = macaroon.attenuate(expires_at: Time.now + 60)
+        result = described_class.authorize!(attenuated, {})
+        expect(result).to be_a(CaveatEmptor::Macaroon)
+        expect(result).to eq(attenuated)
+      end
+    end
+  end
 end

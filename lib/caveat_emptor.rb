@@ -45,6 +45,16 @@ module CaveatEmptor
     @predicates ||= PredicateRegistry.new
   end
 
+  def self.authorize!(macaroon, context)
+    macaroon.caveats.each do |caveat_string|
+      caveat = predicates.parse(caveat_string)
+      unless caveat.satisfies?(context)
+        raise AuthorizationError, "caveat not satisfied: #{caveat_string}"
+      end
+    end
+    macaroon
+  end
+
   def self.verify!(root_key, macaroon)
     Protocol::V1.verify!(root_key, macaroon)
   end
