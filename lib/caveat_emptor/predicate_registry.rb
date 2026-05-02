@@ -8,14 +8,6 @@ module CaveatEmptor
       @predicates = {}
     end
 
-    def parse_caveats(caveat_strings)
-      Array(caveat_strings).map do |caveat_string|
-        identifier, value = caveat_string.split(" ", 2)
-        raise "Error" unless registered?(identifier)
-        Caveat.new(@predicates[identifier], value)
-      end
-    end
-
     def register(name, description:, format:, authorize:)
       name = validate_name!(name)
       validate_description!(description)
@@ -25,7 +17,7 @@ module CaveatEmptor
       end
 
       @predicates[name] = Predicate.new(
-        name: name, description: description, format: format, authorize: authorize
+        name: name.to_s, description: description, format: format, authorize: authorize
       )
       nil
     end
@@ -39,20 +31,34 @@ module CaveatEmptor
     end
 
     def describe(name)
+      predicate_for(name).description
+    end
+
+    def format_caveat(name, value)
+      predicate_for(name).format.call(value)
+    end
+
+    def parse(caveat_string)
+      identifier, value = caveat_string.split(" ", 2)
+      if identifier.nil? || identifier.empty? || value.nil?
+        raise InvalidCaveatError, "malformed caveat string: #{caveat_string.inspect}"
+      end
+      Caveat.new(predicate: predicate_for(identifier), value: value)
+    end
+
+    def parse_all(caveat_strings)
+      caveat_strings.map { |s| parse(s) }
+    end
+
+    private
+
+    def predicate_for(name)
       key = name.to_sym
       unless @predicates.key?(key)
         raise UnknownPredicateError, "predicate #{name.inspect} is not registered"
       end
-      @predicates[key].description
+      @predicates[key]
     end
-
-    def produce_caveat_string(identifier, value)
-      raise "Error" unless registered?(identifier)
-      predicate = @predicates[identifier]
-      predicate.format.call(value)
-    end
-
-    private
 
     def validate_name!(name)
       unless name.is_a?(Symbol) || name.is_a?(String)
@@ -72,6 +78,8 @@ module CaveatEmptor
   end
 
   class Caveat
+    attr_reader :predicate, :value
+
     def initialize(predicate:, value:)
       @predicate = predicate
       @value = value

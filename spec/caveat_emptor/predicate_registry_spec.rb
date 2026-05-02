@@ -174,4 +174,130 @@ RSpec.describe CaveatEmptor::PredicateRegistry do
         .to raise_error(CaveatEmptor::UnknownPredicateError, /not_registered/)
     end
   end
+
+  describe "#format_caveat" do
+    before do
+      registry.register(:expires_at,
+        description: "Token expires at the given time.",
+        format: ->(time) { "expires_at #{time.iso8601}" },
+        authorize: noop_authorize)
+    end
+
+    it "returns the caveat string produced by the predicate's format lambda" do
+      time = Time.utc(2026, 6, 1, 12, 0, 0)
+      expect(registry.format_caveat(:expires_at, time)).to eq("expires_at 2026-06-01T12:00:00Z")
+    end
+
+    it "accepts a String name" do
+      time = Time.utc(2026, 6, 1, 12, 0, 0)
+      expect(registry.format_caveat("expires_at", time)).to eq("expires_at 2026-06-01T12:00:00Z")
+    end
+
+    it "raises UnknownPredicateError for an unregistered predicate" do
+      expect { registry.format_caveat(:not_registered, "anything") }
+        .to raise_error(CaveatEmptor::UnknownPredicateError, /not_registered/)
+    end
+
+    it "passes the value through to the predicate's format lambda unchanged" do
+      received = nil
+      registry.register(:capturing,
+        description: "Captures.",
+        format: ->(v) {
+          received = v
+          "capturing #{v}"
+        },
+        authorize: noop_authorize)
+
+      registry.format_caveat(:capturing, "the-value")
+      expect(received).to eq("the-value")
+    end
+  end
+
+  describe "#parse" do
+    before { registry.register(:expires_at, **valid_args) }
+
+    it "returns a Caveat for a well-formed caveat string" do
+      caveat = registry.parse("expires_at 2026-06-01T12:00:00Z")
+      expect(caveat).to be_a(CaveatEmptor::Caveat)
+    end
+
+    it "resolves the predicate by name" do
+      caveat = registry.parse("expires_at 2026-06-01T12:00:00Z")
+      expect(caveat.predicate.name).to eq("expires_at")
+    end
+
+    it "extracts the value portion of the caveat" do
+      caveat = registry.parse("expires_at 2026-06-01T12:00:00Z")
+      expect(caveat.value).to eq("2026-06-01T12:00:00Z")
+    end
+
+    it "splits on the first space only — values can contain spaces" do
+      registry.register(:multi_word,
+        description: "Test.",
+        format: noop_format,
+        authorize: noop_authorize)
+      caveat = registry.parse("multi_word value with spaces")
+      expect(caveat.value).to eq("value with spaces")
+    end
+
+    it "raises InvalidCaveatError for a caveat string with no space" do
+      expect { registry.parse("expires_at") }
+        .to raise_error(CaveatEmptor::InvalidCaveatError, /expires_at/)
+    end
+
+    it "raises InvalidCaveatError for an empty caveat string" do
+      expect { registry.parse("") }
+        .to raise_error(CaveatEmptor::InvalidCaveatError)
+    end
+
+    it "raises UnknownPredicateError when the predicate is not registered" do
+      expect { registry.parse("not_registered some value") }
+        .to raise_error(CaveatEmptor::UnknownPredicateError, /not_registered/)
+    end
+  end
+
+  describe "#parse_all" do
+    before { registry.register(:expires_at, **valid_args) }
+
+    it "returns an empty array for an empty input array" do
+      expect(registry.parse_all([])).to eq([])
+    end
+
+    it "returns an array of Caveats" do
+      caveats = registry.parse_all([
+        "expires_at 2026-06-01T12:00:00Z",
+        "expires_at 2026-07-01T12:00:00Z"
+      ])
+      expect(caveats.length).to eq(2)
+      expect(caveats).to all(be_a(CaveatEmptor::Caveat))
+    end
+
+    it "preserves the order of input caveats" do
+      caveats = registry.parse_all([
+        "expires_at first-value",
+        "expires_at second-value",
+        "expires_at third-value"
+      ])
+      expect(caveats.map(&:value)).to eq(["first-value", "second-value", "third-value"])
+    end
+
+    it "raises on the first malformed caveat" do
+      expect {
+        registry.parse_all([
+          "expires_at 2026-06-01T12:00:00Z",
+          "malformed_no_space",
+          "expires_at 2026-07-01T12:00:00Z"
+        ])
+      }.to raise_error(CaveatEmptor::InvalidCaveatError)
+    end
+
+    it "raises on the first unknown predicate" do
+      expect {
+        registry.parse_all([
+          "expires_at 2026-06-01T12:00:00Z",
+          "not_registered some value"
+        ])
+      }.to raise_error(CaveatEmptor::UnknownPredicateError)
+    end
+  end
 end

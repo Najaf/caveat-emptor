@@ -12,6 +12,8 @@ module CaveatEmptor
 
   class UnknownPredicateError < Error; end
 
+  class InvalidCaveatError < Error; end
+
   KEY_SIZE = 32
 
   def self.generate_key(format: :raw)
