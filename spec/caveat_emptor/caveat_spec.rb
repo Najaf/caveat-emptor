@@ -74,5 +74,33 @@ RSpec.describe CaveatEmptor::Caveat do
       caveat = described_class.new(predicate: raising, value: "v")
       expect { caveat.satisfies?({}) }.to raise_error(CaveatEmptor::Error, "intentional")
     end
+
+    it "wraps non-CaveatEmptor errors as AuthorizationError" do
+      raising = CaveatEmptor::Predicate.new(
+        name: "raising",
+        description: "Raises a generic error.",
+        format: ->(_) { "raising whatever" },
+        authorize: ->(_v, _ctx) { raise "boom" }
+      )
+
+      caveat = described_class.new(predicate: raising, value: "v")
+      expect { caveat.satisfies?({}) }
+        .to raise_error(CaveatEmptor::AuthorizationError, /raising/)
+    end
+
+    it "preserves the original exception as the cause when wrapping" do
+      raising = CaveatEmptor::Predicate.new(
+        name: "raising",
+        description: "Raises a generic error.",
+        format: ->(_) { "raising whatever" },
+        authorize: ->(_v, _ctx) { raise ArgumentError, "boom" }
+      )
+
+      caveat = described_class.new(predicate: raising, value: "v")
+      caveat.satisfies?({})
+    rescue CaveatEmptor::AuthorizationError => e
+      expect(e.cause).to be_a(ArgumentError)
+      expect(e.cause.message).to eq("boom")
+    end
   end
 end

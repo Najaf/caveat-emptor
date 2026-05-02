@@ -2,7 +2,7 @@ module CaveatEmptor
   Predicate = Struct.new(:name, :description, :format, :authorize, keyword_init: true)
 
   class PredicateRegistry
-    NAME_PATTERN = /\A[a-z_][a-z0-9_]*\z/
+    NAME_PATTERN = /\A[a-z][a-z0-9_]*\z/
 
     def initialize
       @predicates = {}
@@ -13,21 +13,21 @@ module CaveatEmptor
       validate_description!(description)
 
       if @predicates.key?(name)
-        raise CaveatEmptor::Error, "predicate #{name.inspect} is already registered"
+        raise CaveatEmptor::Error, "predicate '#{name}' is already registered"
       end
 
       @predicates[name] = Predicate.new(
-        name: name.to_s, description: description, format: format, authorize: authorize
+        name: name, description: description, format: format, authorize: authorize
       )
       nil
     end
 
     def registered?(identifier)
-      @predicates.key?(identifier.to_sym)
+      @predicates.key?(identifier.to_s)
     end
 
     def names
-      @predicates.keys.map(&:to_s).sort
+      @predicates.keys.sort
     end
 
     def describe(name)
@@ -53,9 +53,9 @@ module CaveatEmptor
     private
 
     def predicate_for(name)
-      key = name.to_sym
+      key = name.to_s
       unless @predicates.key?(key)
-        raise UnknownPredicateError, "predicate #{name.inspect} is not registered"
+        raise UnknownPredicateError, "predicate '#{key}' is not registered"
       end
       @predicates[key]
     end
@@ -64,10 +64,11 @@ module CaveatEmptor
       unless name.is_a?(Symbol) || name.is_a?(String)
         raise ArgumentError, "name must be a Symbol or String, got #{name.class}"
       end
-      unless name.to_s.match?(NAME_PATTERN)
-        raise ArgumentError, "name #{name.inspect} must match #{NAME_PATTERN.inspect}"
+      name = name.to_s
+      unless name.match?(NAME_PATTERN)
+        raise ArgumentError, "name '#{name}' must match #{NAME_PATTERN.inspect}"
       end
-      name.to_sym
+      name
     end
 
     def validate_description!(description)
@@ -87,6 +88,11 @@ module CaveatEmptor
 
     def satisfies?(context)
       @predicate.authorize.call(@value, context)
+    rescue CaveatEmptor::Error
+      raise
+    rescue => e
+      raise CaveatEmptor::AuthorizationError,
+        "predicate '#{@predicate.name}' raised #{e.class}: #{e.message}"
     end
   end
 end
