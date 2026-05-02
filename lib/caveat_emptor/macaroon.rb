@@ -37,7 +37,7 @@ module CaveatEmptor
       end
       name, value = caveats.first
       caveat_string = CaveatEmptor.predicates.format_caveat(name, value)
-      CaveatEmptor::Protocol::V1.attenuate(self, caveat_string)
+      CaveatEmptor.attenuate(self, caveat_string)
     end
   end
 end

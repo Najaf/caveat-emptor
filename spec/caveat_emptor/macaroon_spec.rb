@@ -221,5 +221,13 @@ RSpec.describe CaveatEmptor::Macaroon do
       expect { macaroon.attenuate(not_registered: "value") }
         .to raise_error(CaveatEmptor::UnknownPredicateError, /not_registered/)
     end
+
+    it "delegates to CaveatEmptor.attenuate rather than reaching into a protocol version" do
+      allow(CaveatEmptor).to receive(:attenuate).and_call_original
+      time = Time.utc(2026, 6, 1, 12, 0, 0)
+      macaroon.attenuate(expires_at: time)
+      expect(CaveatEmptor).to have_received(:attenuate)
+        .with(macaroon, "expires_at 2026-06-01T12:00:00Z")
+    end
   end
 end
